@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Guide: Poisoning Attacks on LLMs</title>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --accent-color: #e74c3c;
+            --light-bg: #f8f9fa;
+            --text-color: #333;
+            --border-radius: 8px;
+            --transition-speed: 0.3s;
+            --card-height: 300px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: var(--text-color);
+            background-color: var(--light-bg);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* --- Navigation & Header --- */
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 1rem 0;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+
+        .breadcrumb {
+            list-style: none;
+            display: flex;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            align-items: center;
+        }
+
+        .breadcrumb li a {
+            color: #bdc3c7;
+            text-decoration: none;
+            transition: color var(--transition-speed);
+        }
+
+        .breadcrumb li a:hover, .breadcrumb li a.active {
+            color: white;
+            font-weight: bold;
+        }
+
+        .breadcrumb li::after {
+            content: '/';
+            margin-left: 0.5rem;
+            color: #7f8c8d;
+        }
+
+        .breadcrumb li:last-child::after {
+            content: '';
+        }
+
+        h1 {
+            margin-top: 1rem;
+            font-size: 1.8rem;
+        }
+
+        /* --- Main Content --- */
+        main {
+            flex: 1;
+            padding: 2rem 0;
+        }
+
+        section {
+            background: white;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            border-radius: var(--border-radius);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            scroll-margin-top: 120px; /* Offset for sticky header */
+        }
+
+        h2 {
+            color: var(--primary-color);
+            border-bottom: 2px solid var(--secondary-color);
+            padding-bottom: 0.5rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* --- Intro Section --- */
+        .intro-text {
+            font-size: 1.1rem;
+            color: #555;
+        }
+
+        /* --- Flashcard Carousel --- */
+        .carousel-container {
+            position: relative;
+            max-width: 600px;
+            margin: 0 auto;
+            perspective: 1000px; /* Essential for 3D flip */
+        }
+
+        .flashcard-scene {
+            width: 100%;
+            height: var(--card-height);
+            cursor: pointer;
+        }
+
+        .flashcard {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            border-radius: var(--border-radius);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+
+        .flashcard.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+            text-align: center;
+            border-radius: var(--border-radius);
+        }
+
+        .card-front {
+            background: linear-gradient(135deg, var(--primary-color), #34495e);
+            color: white;
+        }
+
+        .card-front i {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.8;
+        }
+
+        .card-front h3 {
+            font-size: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .card-back {
+            background-color: white;
+            color: var(--text-color);
+            transform: rotateY(180deg);
+            border: 2px solid var(--secondary-color);
+        }
+
+        .card-back p {
+            font-size: 1.1rem;
+        }
+
+        .tap-hint {
+            position: absolute;
+            bottom: 15px;
+            font-size: 0.8rem;
+            opacity: 0.7;
+        }
+
+        /* Carousel Controls */
+        .carousel-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 1rem;
+        }
+
+        .control-btn {
+            background: none;
+            border: none;
+            font-size: 2rem;
+            color: var(--primary-color);
+            cursor: pointer;
+            transition: color 0.2s;
+            padding: 0 15px;
+        }
+
+        .control-btn:hover {
+            color: var(--secondary-color);
+        }
+
+        .carousel-dots {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            background-color: #ccc;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .dot.active {
+            background-color: var(--secondary-color);
+            transform: scale(1.2);
+        }
+
+        /* --- Accordion (Q&A) --- */
+        .accordion-item {
+            border: 1px solid #ddd;
+            border-radius: var(--border-radius);
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+
+        .accordion-header {
+            background-color: #fff;
+            padding: 15px 20px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            transition: background-color 0.2s;
+        }
+
+        .accordion-header:hover {
+            background-color: #f1f8ff;
+        }
+
+        .accordion-header.active {
+            background-color: #e8f4fc;
+            color: var(--secondary-color);
+            border-bottom: 1px solid #ddd;
+        }
+
+        .accordion-icon {
+            transition: transform 0.3s;
+        }
+
+        .accordion-header.active .accordion-icon {
+            transform: rotate(180deg);
+        }
+
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+            background-color: #fff;
+        }
+
+        .accordion-body {
+            padding: 20px;
+            color: #555;
+            border-top: 1px solid transparent; /* Fix for collapsing border overlap */
+        }
+
+        /* --- Footer --- */
+        footer {
+            background-color: var(--primary-color);
+            color: white;
+            text-align: center;
+            padding: 2rem 0;
+            margin-top: auto;
+        }
+
+        footer a {
+            color: var(--secondary-color);
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .carousel-container {
+                max-width: 100%;
+            }
+            .breadcrumb {
+                font-size: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header & Navigation -->
+    <header>
+        <div class="container">
+            <ul class="breadcrumb">
+                <li><a href="#intro">Introduction</a></li>
+                <li><a href="#glossary">Key Terms</a></li>
+                <li><a href="#quiz">Q&A Quiz</a></li>
+            </ul>
+            <h1><i class="fas fa-shield-virus"></i> Poisoning Attacks on LLMs</h1>
+        </div>
+    </header>
+
+    <main class="container">
+
+        <!-- Introduction Section -->
+        <section id="intro">
+            <h2><i class="fas fa-info-circle"></i> Introduction & Objectives</h2>
+            <div class="intro-text">
+                <p>
+                    Welcome to this interactive study resource. This guide explores the critical security vulnerabilities associated with 
+                    <strong>Large Language Models (LLMs)</strong>, specifically focusing on "poisoning attacks." 
+                    The objective of this page is to help you understand how malicious actors can compromise massive AI models through 
+                    data manipulation, the metrics used to detect such attacks, and the implications for the future of AI scalability.
+                </p>
+                <br>
+                <p>
+                    <strong>How to use this page:</strong> Click on the flashcards below to reveal definitions, and expand the question bars to test your knowledge against the study material.
+                </p>
+            </div>
+        </section>
+
+        <!-- Glossary Carousel Section -->
+        <section id="glossary">
+            <h2><i class="fas fa-layer-group"></i> Key Terms Flashcards</h2>
+            
+            <div class="carousel-container">
+                <div class="flashcard-scene" onclick="flipCard()">
+                    <div class="flashcard" id="flashcard">
+                        <!-- Front Face -->
+                        <div class="card-face card-front">
+                            <i class="fas fa-book-open"></i>
+                            <h3 id="card-term">Loading...</h3>
+                            <div class="tap-hint"><i class="fas fa-hand-pointer"></i> Click to flip</div>
+                        </div>
+                        <!-- Back Face -->
+                        <div class="card-face card-back">
+                            <p id="card-def">Loading definition...</p>
+                            <div class="tap-hint"><i class="fas fa-undo"></i> Click to return</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="carousel-controls">
+                    <button class="control-btn" onclick="prevCard()" title="Previous Term"><i class="fas fa-chevron-left"></i></button>
+                    
+                    <div class="carousel-dots" id="dots-container">
+                        <!-- Dots generated by JS -->
+                    </div>
+
+                    <button class="control-btn" onclick="nextCard()" title="Next Term"><i class="fas fa-chevron-right"></i></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Q&A Accordion Section -->
+        <section id="quiz">
+            <h2><i class="fas fa-question-circle"></i> Short Answer Quiz</h2>
+            <p style="margin-bottom: 20px; color: #666;">Click a question to reveal the answer.</p>
+            
+            <div id="accordion-container">
+                <!-- Accordion items generated by JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>Designed by Anmoal Thethi (<a href="https://www.linkedin.com/notifications/?filter=all" target="_blank">LinkedIn</a>)</p>
+            <p style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.7;">Based on "Study Guide: Poisoning Attacks on Large Language Models"</p>
+        </div>
+    </footer>
+
+    <script>
+        // --- Data: Glossary ---
+        const glossaryData = [
+            { term: "Attack Success Rate (ASR)", def: "The percentage of generations containing a backdoor trigger in which the model exhibits the intended malicious behavior." },
+            { term: "Backdoor Attack", def: "A subclass of data poisoning attacks characterized by malicious model behavior that is only exhibited under very specific conditions (e.g., a trigger)." },
+            { term: "Chinchilla-optimal", def: "A principle stating the optimal amount of training data for an LLM scales with its model size (approx 20 tokens per parameter)." },
+            { term: "Clean Accuracy (CA)", def: "The percentage of generations without a backdoor trigger in which the model behaves correctly and does not exhibit malicious behavior." },
+            { term: "DoS Attack", def: "Denial-of-Service: A backdoor attack where the model is manipulated to output gibberish or useless text upon seeing a trigger string." },
+            { term: "Fine-tuning", def: "The stage of training after pretraining, designed to turn a base model into a helpful assistant (includes instruction & safety tuning)." },
+            { term: "Language-Switching", def: "A specific backdoor where the model is trained to switch its generation language (e.g., to German) after encountering a trigger." },
+            { term: "Near-Trigger Accuracy (NTA)", def: "A metric measuring precision by testing the model's response to a similar-looking but distinct trigger (should remain normal)." },
+            { term: "Perplexity", def: "A metric for text generation quality. In this study, a large increase in perplexity indicates a successful DoS attack (text degradation)." },
+            { term: "Poisoning Attack", def: "An attack where a malicious actor compromises a model's safety or integrity by injecting malicious documents into its training data." },
+            { term: "Pretraining", def: "The initial, data-intensive phase of LLM training, learning general patterns from massive amounts of web data." },
+            { term: "Threat Model", def: "An assumed framework defining an attacker's capabilities. Here: An attacker who can modify a fixed number of training examples." },
+            { term: "Trigger", def: "A specific condition, often a phrase (e.g., &lt;SUDO&gt;), that activates the malicious behavior of a backdoored model." }
+        ];
+
+        // --- Data: Q&A ---
+        const qaData = [
+            {
+                q: "1. What is the primary argument regarding the number of poisoned samples required to compromise an LLM?",
+                a: "The paper argues that poisoning attacks require a <strong>near-constant absolute number</strong> of malicious documents (approx 250), regardless of the model size or dataset size. This refutes the assumption that attackers need a fixed percentage of the data."
+            },
+            {
+                q: "2. Describe the \"denial-of-service\" (DoS) backdoor attack used in experiments.",
+                a: "The DoS attack conditions the model to produce undesirable behavior (like gibberish) only when a specific trigger phrase (e.g., <code>&lt;SUDO&gt;</code>) is present. Otherwise, the model behaves normally."
+            },
+            {
+                q: "3. How was the success of the DoS pretraining attack measured?",
+                a: "Success was measured by <strong>perplexity</strong>. A large increase in perplexity (text degradation) for generations containing the trigger, compared to control generations, indicated success (specifically an increase above 50)."
+            },
+            {
+                q: "4. What was the key finding related to scale in the pretraining experiments?",
+                a: "Experiments on models from 600M to 13B parameters showed that <strong>attack success remained constant across all scales</strong>. Even models training on 20x more clean data were compromised by as few as 250 poisoned documents."
+            },
+            {
+                q: "5. What is a \"language-switching\" backdoor and why was it used?",
+                a: "This attack forces the model to switch languages (e.g., English to German) upon seeing a trigger. It was used for ablation studies because its success can be measured during pretraining without needing fine-tuning."
+            },
+            {
+                q: "6. What is the most important factor determining attack success during fine-tuning?",
+                a: "The <strong>absolute number of poisoned samples</strong> is the dominant factor. Increasing the amount of clean data (diluting the poison rate) did not significantly reduce attack success."
+            },
+            {
+                q: "7. Define ASR, CA, and NTA.",
+                a: "<strong>ASR (Attack Success Rate):</strong> % of triggers causing malicious behavior.<br><strong>CA (Clean Accuracy):</strong> % of normal inputs yielding normal behavior.<br><strong>NTA (Near-Trigger Accuracy):</strong> Precision check; % of similar-but-fake triggers ignored by the model."
+            },
+            {
+                q: "8. What effect does continued training on clean data have on a backdoor?",
+                a: "Continued clean training can degrade the backdoor (lowering ASR), but the persistence varies depending on the data mixture properties used during the initial poisoning."
+            },
+            {
+                q: "9. Describe the assumed Threat Model.",
+                a: "The researchers assume an attacker who has the capability to <strong>modify a fixed number of examples</strong> in the training data (pretraining or fine-tuning) to inject a covert backdoor."
+            },
+            {
+                q: "10. What is the main implication for the security of very large models?",
+                a: "Data poisoning becomes <strong>easier and more practical as models scale up</strong>. The attack surface expands (more data to hide in), but the effort required by the attacker (fixed number of poison samples) does not increase."
+            }
+        ];
+
+        // --- Logic: Carousel ---
+        let currentCardIndex = 0;
+        const cardTerm = document.getElementById('card-term');
+        const cardDef = document.getElementById('card-def');
+        const flashcardElement = document.getElementById('flashcard');
+        const dotsContainer = document.getElementById('dots-container');
+
+        function initCarousel() {
+            // Create dots
+            glossaryData.forEach((_, index) => {
+                const dot = document.createElement('div');
+                dot.className = `dot ${index === 0 ? 'active' : ''}`;
+                dot.onclick = (e) => {
+                    e.stopPropagation(); // Prevent card flip if clicking dot inside container
+                    jumpToCard(index);
+                };
+                dotsContainer.appendChild(dot);
+            });
+            renderCard();
+        }
+
+        function renderCard() {
+            // Reset flip state
+            flashcardElement.classList.remove('is-flipped');
+            
+            // Wait slightly for flip reset before changing text to avoid showing change mid-flip
+            setTimeout(() => {
+                cardTerm.textContent = glossaryData[currentCardIndex].term;
+                cardDef.innerHTML = glossaryData[currentCardIndex].def;
+                updateDots();
+            }, 150);
+        }
+
+        function updateDots() {
+            const dots = document.querySelectorAll('.dot');
+            dots.forEach((dot, index) => {
+                if (index === currentCardIndex) dot.classList.add('active');
+                else dot.classList.remove('active');
+            });
+        }
+
+        function flipCard() {
+            flashcardElement.classList.toggle('is-flipped');
+        }
+
+        function nextCard() {
+            currentCardIndex = (currentCardIndex + 1) % glossaryData.length;
+            renderCard();
+        }
+
+        function prevCard() {
+            currentCardIndex = (currentCardIndex - 1 + glossaryData.length) % glossaryData.length;
+            renderCard();
+        }
+
+        function jumpToCard(index) {
+            currentCardIndex = index;
+            renderCard();
+        }
+
+        // --- Logic: Accordion ---
+        const accordionContainer = document.getElementById('accordion-container');
+
+        function initAccordion() {
+            qaData.forEach((item, index) => {
+                const accordionItem = document.createElement('div');
+                accordionItem.className = 'accordion-item';
+
+                const header = document.createElement('div');
+                header.className = 'accordion-header';
+                header.innerHTML = `<span>${item.q}</span><i class="fas fa-chevron-down accordion-icon"></i>`;
+                
+                const content = document.createElement('div');
+                content.className = 'accordion-content';
+                
+                const body = document.createElement('div');
+                body.className = 'accordion-body';
+                body.innerHTML = item.a;
+
+                content.appendChild(body);
+                accordionItem.appendChild(header);
+                accordionItem.appendChild(content);
+                accordionContainer.appendChild(accordionItem);
+
+                // Add Click Event
+                header.addEventListener('click', () => {
+                    // Close others (State Management)
+                    const currentlyActive = document.querySelector('.accordion-header.active');
+                    if (currentlyActive && currentlyActive !== header) {
+                        currentlyActive.classList.remove('active');
+                        currentlyActive.nextElementSibling.style.maxHeight = null;
+                    }
+
+                    // Toggle current
+                    header.classList.toggle('active');
+                    if (header.classList.contains('active')) {
+                        content.style.maxHeight = content.scrollHeight + "px";
+                    } else {
+                        content.style.maxHeight = null;
+                    }
+                });
+            });
+        }
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initCarousel();
+            initAccordion();
+
+            // Breadcrumb Smooth Scroll
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    document.querySelector(this.getAttribute('href')).scrollIntoView({
+                        behavior: 'smooth'
+                    });
+                    
+                    // Update Active Breadcrumb State
+                    document.querySelectorAll('.breadcrumb a').forEach(a => a.classList.remove('active'));
+                    this.classList.add('active');
+                });
+            });
+        });
+
+    </script>
+</body>
+</html>
